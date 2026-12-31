@@ -6,4 +6,4 @@
 ## 실시간 시세 (`live/`)
 
 앱 → Cloudflare 중계 서버(`worker.js`) → 집의 맥(`live_agent.py`) → 한국투자증권 순서로 시세를 물어봅니다.
-`live/install.sh`가 맥 도우미와 중계 서버를 함께 설치합니다. 앱 키와 열쇠는 이 저장소에 없고 맥에만 있습니다.
+`live/install.sh`가 맥 도우미와 중계 서버를 함께 설치합니다. 앱 키는 Cloudflare 비밀값에, 열쇠는 맥에 있고 이 저장소에는 없습니다.

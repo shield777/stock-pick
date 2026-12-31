@@ -2,7 +2,7 @@
  *
  * 웹페이지 → 이 Worker → (열려 있는 연결) → 집의 맥 → 한국투자증권 Open API
  *  - 한국투자증권이 해외 서버의 접속에 답하지 않아(2026-12), 시세는 맥이 받고 여기서는 전달만 합니다.
- *  - 한투 앱키·시크릿은 맥에만 있고 이 Worker 는 쓰지 않습니다.
+ *  - 한투 앱키·시크릿은 이 Worker 의 비밀값(KIS_APPKEY, KIS_APPSECRET)에 있고, 열쇠를 확인한 맥에만 요청과 함께 보냅니다. 웹페이지로는 나가지 않습니다.
  *  - 웹페이지는 X-Relay-Token(RELAY_TOKEN), 맥은 Authorization(AGENT_TOKEN) 열쇠가 맞아야 합니다.
  */
 import { DurableObject } from "cloudflare:workers";
@@ -74,7 +74,7 @@ export class Relay extends DurableObject {
     return await new Promise(done => {
       const timer = setTimeout(() => { this.wait.delete(id); done({ error: "맥이 답하지 않습니다" }); }, WAIT_MS);
       this.wait.set(id, r => { clearTimeout(timer); this.wait.delete(id); done(r); });
-      w.send(JSON.stringify({ id, codes }));
+      w.send(JSON.stringify({ id, codes, appkey: this.env.KIS_APPKEY, appsecret: this.env.KIS_APPSECRET }));
     });
   }
 

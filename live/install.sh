@@ -1,7 +1,7 @@
 #!/bin/bash
 # 관심종목 실시간 시세: 맥이 한국투자증권에서 받아 중계 서버로 넘기도록 설치 (여러 번 실행해도 됨)
-# 하는 일: ~/stock-auto 에 실시간 도우미 설치, 앱 키 등록(이 맥에만), Cloudflare 중계 서버 stock-live 교체, 항상 실행 등록
-# 앱 키·시크릿·열쇠를 GitHub 나 원드라이브에 올리지 않음. Cloudflare 로그인은 끝나면 이 맥에서 지움
+# 하는 일: ~/stock-auto 에 실시간 도우미 설치, Cloudflare 중계 서버 stock-live 교체, 항상 실행 등록
+# 한국투자증권 앱 키는 Cloudflare 에 이미 저장된 것을 그대로 씀 (맥에 저장하지 않음). 열쇠를 GitHub 나 원드라이브에 올리지 않음. Cloudflare 로그인은 끝나면 이 맥에서 지움
 set -u
 SRC="${LIVE_SRC:-https://raw.githubusercontent.com/shield777/stock-pick/mac/live}"
 APP="$HOME/stock-auto"; PY="$APP/venv/bin/python"; KOSPI="$HOME/kospi-auto"; UV="$KOSPI/bin/uv"
@@ -12,13 +12,13 @@ step() { printf '\n\033[1m[%s] %s\033[0m\n' "$1" "$2"; }
 die()  { printf '\n\033[31m멈춤: %s\033[0m\n' "$1"; exit 1; }
 
 [ "$(uname -s)" = "Darwin" ] || die "이 설치는 맥 전용입니다"
-echo "실시간 시세 설치 프로그램 버전 1 (2026-12-31)"
+echo "실시간 시세 설치 프로그램 버전 2 (2026-12-31)"
 [ -x "$PY" ] && [ -x "$UV" ] || die "관심종목 맥 설치가 먼저 되어 있어야 합니다"
 [ -s "$APP/app/live/web_live.json" ] || die "중계 주소가 없습니다. 이 화면을 캡처해서 클로드에게 보내 주세요"
 T="$(mktemp -d)" || die "임시 폴더를 만들지 못했습니다"
 trap 'rm -rf "$T"' EXIT
 
-step 1/4 "프로그램 준비 (1~3분)"
+step 1/3 "프로그램 준비 (1~3분)"
 for f in live_agent.py worker.js wrangler.toml; do curl -fsSL "$SRC/$f" -o "$T/$f" || die "$f 를 받지 못했습니다. 인터넷 연결을 확인하세요"; done
 "$UV" pip install -q --python "$PY" "websockets==17.4" certifi requests || die "파이썬 부품을 설치하지 못했습니다"
 export UV_PYTHON_INSTALL_DIR="$KOSPI/python"
@@ -30,23 +30,22 @@ echo '{"private":true}' > "$T/package.json"
 cp "$T/live_agent.py" "$APP/live_agent.py"
 echo "준비됨"
 
-step 2/4 "한국투자증권 앱 키 확인"
-"$PY" "$APP/live_agent.py" --setup || die "앱 키를 확인하지 못했습니다. 이 화면을 캡처해서 클로드에게 보내 주세요"
-
-step 3/4 "Cloudflare 중계 서버 바꾸기"
+step 2/3 "Cloudflare 중계 서버 바꾸기"
 echo "인터넷 창이 열리면, 전에 중계 서버를 만든 계정으로 로그인하고 [Allow](허용) 단추를 누르세요."
 cd "$T" || die "임시 폴더로 가지 못했습니다"
 "$WR" login >"$T/login.log" 2>&1 || { tail -n 8 "$T/login.log"; die "Cloudflare 로그인을 마치지 못했습니다. 같은 설치 명령을 다시 실행하세요"; }
 echo "로그인됨"
 out() { "$WR" logout >/dev/null 2>&1; }
 "$WR" deployments list --name stock-live </dev/null >"$T/list.log" 2>&1 || { tail -n 12 "$T/list.log"; out; die "이 Cloudflare 계정에서 기존 중계 서버(stock-live)를 찾지 못해 아무것도 바꾸지 않았습니다"; }
+"$WR" secret list --name stock-live </dev/null >"$T/names.log" 2>&1
+grep -q KIS_APPKEY "$T/names.log" && grep -q KIS_APPSECRET "$T/names.log" || { out; die "중계 서버에 저장된 한국투자증권 앱 키를 찾지 못해 아무것도 바꾸지 않았습니다. 이 화면을 캡처해서 클로드에게 보내 주세요"; }
 (umask 077; "$PY" "$APP/live_agent.py" --secrets > "$T/secrets.json") || { out; die "열쇠를 읽지 못했습니다"; }
 "$WR" deploy --secrets-file "$T/secrets.json" </dev/null >"$T/deploy.log" 2>&1 || { tail -n 20 "$T/deploy.log"; out; die "중계 서버를 바꾸지 못했습니다. 이 화면을 캡처해서 클로드에게 보내 주세요"; }
 out
 grep -qF "$("$PY" "$APP/live_agent.py" --url)" "$T/deploy.log" || die "중계 서버 주소가 앱에 저장된 것과 다릅니다. 이 화면을 캡처해서 클로드에게 보내 주세요"
 echo "중계 서버를 바꿨습니다 (주소와 앱 열쇠는 그대로). 이 맥의 Cloudflare 로그인은 지웠습니다."
 
-step 4/4 "항상 실행 등록"
+step 3/3 "항상 실행 등록"
 NEW="$APP/실시간실행설정.plist"
 cat > "$NEW" <<PL
 <?xml version="1.0" encoding="UTF-8"?>

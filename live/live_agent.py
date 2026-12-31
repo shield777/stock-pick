@@ -3,10 +3,11 @@
 맥 실시간 시세 도우미: 앱이 물을 때 한국투자증권에서 현재가를 받아 중계 서버로 넘김
 
   live_agent.py --run      launchd 가 부름. 중계 서버와 연결을 유지
-  live_agent.py --setup    한국투자증권 앱 키 등록 (맞는지 확인한 뒤 이 맥에만 저장)
+  live_agent.py --setup    (평소엔 필요 없음) 앱 키를 이 맥에 직접 등록. 등록하면 중계 서버의 키보다 먼저 씀
   live_agent.py --secrets  (설치할 때) 중계 서버에 넣을 열쇠를 표준 출력으로
   live_agent.py --test     중계 서버를 거쳐 삼성전자 시세 받아 보기
 
+한국투자증권 앱 키는 중계 서버(Cloudflare 비밀값)가 요청과 함께 보내 주며, 이 맥에는 저장하지 않음
 조회만 함. 주문·잔고 기능은 없음
 """
 import getpass, hashlib, json, os, re, secrets, ssl, sys, threading, time
@@ -140,19 +141,29 @@ def run():
     from websockets.exceptions import InvalidStatus
     from websockets.sync.client import connect
     k, live = load(KEYS), load(LIVE)
-    if not k or not live or not AGENT.exists():
+    if not live or not AGENT.exists():
         say("설정이 없습니다. 설치 명령을 다시 실행하세요")
         time.sleep(60)
         return 1
-    kis, last = Kis(k["appkey"], k["appsecret"]), {"err": None, "conn": None}
+    pool_kis, make, last = {}, threading.Lock(), {"err": None, "conn": None}
     url = re.sub(r"^http", "ws", live["url"].rstrip("/")) + "/agent"
     ctx = ssl.create_default_context(cafile=certifi.where()) if url.startswith("wss") else None
+
+    def kis_for(q):
+        key, secret = (k or q).get("appkey"), (k or q).get("appsecret")
+        if not key or not secret:
+            raise RuntimeError("중계 서버에 한국투자증권 앱 키가 없습니다")
+        with make:
+            if (key, secret) not in pool_kis:
+                pool_kis.clear()
+                pool_kis[(key, secret)] = Kis(key, secret)
+            return pool_kis[(key, secret)]
 
     def answer(ws, msg):
         try:
             q = json.loads(msg)
             codes = [c for c in q["codes"] if re.fullmatch(r"[0-9A-Z]{6}", c)][:30]
-            out, err = kis.prices(codes), None
+            out, err = kis_for(q).prices(codes), None
         except Exception as e:
             out, err = {"error": str(e) if isinstance(e, RuntimeError) else type(e).__name__}, str(e)
         if err != last["err"]:                          # 같은 오류를 1초마다 적지 않게
@@ -191,8 +202,6 @@ def setup():
     if not LIVE.exists():
         print("⚠ 중계 주소가 없습니다. 관심종목 설치를 먼저 하세요")
         return 1
-    if not AGENT.exists():
-        save(AGENT, secrets.token_urlsafe(32))
     k = load(KEYS)
     for n in range(4):
         if not k:
@@ -236,6 +245,8 @@ def test():
 if __name__ == "__main__":
     a = (sys.argv[1:] or [""])[0]
     if a == "--secrets":
+        if not AGENT.exists():
+            save(AGENT, secrets.token_urlsafe(32))
         print(json.dumps({"RELAY_TOKEN": load(LIVE)["token"], "AGENT_TOKEN": AGENT.read_text().strip()}))
     elif a == "--url":
         print(load(LIVE)["url"].rstrip("/"))
