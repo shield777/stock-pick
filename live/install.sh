@@ -12,7 +12,7 @@ step() { printf '\n\033[1m[%s] %s\033[0m\n' "$1" "$2"; }
 die()  { printf '\n\033[31m멈춤: %s\033[0m\n' "$1"; exit 1; }
 
 [ "$(uname -s)" = "Darwin" ] || die "이 설치는 맥 전용입니다"
-echo "실시간 시세 설치 프로그램 버전 2 (2026-12-31)"
+echo "실시간 시세 설치 프로그램 버전 3 (2026-12-31)"
 [ -x "$PY" ] && [ -x "$UV" ] || die "관심종목 맥 설치가 먼저 되어 있어야 합니다"
 [ -s "$APP/app/live/web_live.json" ] || die "중계 주소가 없습니다. 이 화면을 캡처해서 클로드에게 보내 주세요"
 T="$(mktemp -d)" || die "임시 폴더를 만들지 못했습니다"
@@ -31,9 +31,16 @@ cp "$T/live_agent.py" "$APP/live_agent.py"
 echo "준비됨"
 
 step 2/3 "Cloudflare 중계 서버 바꾸기"
-echo "인터넷 창이 열리면, 전에 중계 서버를 만든 계정으로 로그인하고 [Allow](허용) 단추를 누르세요."
 cd "$T" || die "임시 폴더로 가지 못했습니다"
-"$WR" login >"$T/login.log" 2>&1 || { tail -n 8 "$T/login.log"; die "Cloudflare 로그인을 마치지 못했습니다. 같은 설치 명령을 다시 실행하세요"; }
+IN=1
+for n in 1 2 3 4 5; do
+  echo "인터넷 창이 열리면 2분 안에 [Allow](허용) 단추를 눌러야 합니다."
+  printf '준비되면 Enter 키를 누르세요. '; read -r _
+  "$WR" login >"$T/login.log" 2>&1 && { IN=0; break; }
+  if grep -q "Timed out" "$T/login.log"; then echo "2분이 지나 닫혔습니다. 다시 엽니다. 이미 로그인되어 있으면 [Allow]만 누르면 됩니다."
+  else tail -n 8 "$T/login.log"; echo "로그인하지 못했습니다. 다시 해 봅니다."; fi
+done
+[ $IN -eq 0 ] || die "Cloudflare 로그인을 마치지 못했습니다. 이 화면을 캡처해서 클로드에게 보내 주세요"
 echo "로그인됨"
 out() { "$WR" logout >/dev/null 2>&1; }
 "$WR" deployments list --name stock-live </dev/null >"$T/list.log" 2>&1 || { tail -n 12 "$T/list.log"; out; die "이 Cloudflare 계정에서 기존 중계 서버(stock-live)를 찾지 못해 아무것도 바꾸지 않았습니다"; }
