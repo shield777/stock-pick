@@ -4,10 +4,10 @@
 
 - 주소: https://shield777.github.io/stock-pick/
 - 데이터(`data.enc.json`)는 암호화되어 있어 암호 없이는 내용을 볼 수 없습니다.
-- 갱신: 매일 06:30 주식 자동분석이 끝난 직후 자동(`C:\Shield77\jupyter\auto\web_export.py`).
+- 갱신: 매일 06:30 주식 자동분석이 끝난 직후 자동(맥의 `~/stock-auto`, 설치 파일은 `mac` 브랜치).
 - 아이폰: Safari로 주소 접속 → 공유 → "홈 화면에 추가". 안드로이드: Chrome 메뉴 → "홈 화면에 추가".
 
 ## 디자인 고치기
 - 화면은 `index.html` 한 파일입니다. 색·간격은 맨 위 `:root` 변수에 모여 있습니다.
-- GitHub 웹에서 `index.html`을 직접 고쳐 저장해도 되고, PC의 `C:\Users\Shiel\stock-pick`에서 고친 뒤 올려도 됩니다.
-- PC에서 고쳤다면 **꼭 올리기(push)까지** 하세요. 매일 자동 갱신은 GitHub 쪽 내용을 먼저 받아온 뒤 데이터만 바꾸므로, 올리지 않은 PC 수정은 덮어써집니다.
+- GitHub 웹에서 `index.html`을 직접 고쳐 저장해도 되고, 맥의 `~/stock-pick`에서 고친 뒤 올려도 됩니다.
+- 맥에서 고쳤다면 **꼭 올리기(push)까지** 하세요. 매일 자동 갱신은 GitHub 쪽 내용을 먼저 받아온 뒤 데이터만 바꾸므로, 올리지 않은 맥 수정은 덮어써집니다.
