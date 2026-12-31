@@ -13,7 +13,7 @@ step() { printf '\n\033[1m[%s] %s\033[0m\n' "$1" "$2"; }
 die()  { printf '\n\033[31m멈춤: %s\033[0m\n' "$1"; exit 1; }
 
 [ "$(uname -s)" = "Darwin" ] || die "이 설치는 맥 전용입니다"
-echo "관심종목 설치 프로그램 버전 2 (2026-12-31)"
+echo "관심종목 설치 프로그램 버전 3 (2026-12-31)"
 UV="$KOSPI/bin/uv"; [ -x "$UV" ] || die "예측지수 맥 설치가 먼저 되어 있어야 합니다"
 GH="$(command -v gh || true)"; [ -n "$GH" ] || GH="$KOSPI/bin/gh"
 "$GH" auth status --hostname github.com >/dev/null 2>&1 || die "GitHub 로그인이 풀려 있습니다. 예측지수 설치 명령을 먼저 다시 실행하세요"

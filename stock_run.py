@@ -25,7 +25,7 @@ PROGRAM = ("daily_run.py", "screening.py", "analysis.py", "formatting.py", "krx_
 WATCH, BUY, TEMPLATE = "0.관심종목.xlsx", "0.매수종목.xlsx", "★양식_Pick4.xlsx"
 RESULT = re.compile(r"\d{4}-\d{2}-\d{2}\.xlsx")
 RUN_AT = (6, 30)
-SHOW = re.compile(r"처리할 날짜|처리할 거래일이 없|종목검출 완료|분석 완료|관심종목 추가 \d|웹 갱신|로그인|다시 시도|기다립니다|중단|실패| ERROR ")
+SHOW = re.compile(r"네이버 응답|처리할 날짜|처리할 거래일이 없|종목검출 완료|분석 완료|관심종목 추가 \d|웹 갱신|로그인|다시 시도|기다립니다|중단|실패| ERROR ")
 nfc = lambda s: unicodedata.normalize("NFC", s)
 
 
@@ -129,6 +129,26 @@ def replace_for_mac(src, dst, tries=5):
             time.sleep(2)
 
 
+NAVER_MAX = 3000                                       # 네이버가 2026-12-30 저녁부터 이보다 긴 일봉 요청을 거절함
+
+
+def limit_naver_request():
+    """시세 부품이 한 번에 6000일치를 요청하던 것을 3000일치로 줄임. 분석은 최근 약 550일만 쓰므로 계산 값은 같음"""
+    import requests
+    from FinanceDataReader.naver import data as fdr_naver
+    from pykrx.website.naver import core as pykrx_naver
+
+    def get(url, **kw):
+        r = requests.get(url.replace("count=6000", f"count={NAVER_MAX}"), **{"timeout": 30, **kw})
+        if "<item data=" not in r.text:
+            print(f"네이버 응답 {r.status_code}: 시세가 들어 있지 않음 ({len(r.text)}자) {r.text[:80]!r}")
+        return r
+
+    fdr_naver.requests = types.SimpleNamespace(get=get)
+    fetch = pykrx_naver.Sise.fetch
+    pykrx_naver.Sise.fetch = lambda self, ticker, count, timeframe="day": fetch(self, ticker, min(count, NAVER_MAX), timeframe)
+
+
 def load_program():
     os.environ["LOCALAPPDATA"] = str(HOME / "Library" / "Application Support")
     try:
@@ -143,6 +163,7 @@ def load_program():
         importlib.import_module(name)
     if os.name != "nt":                                # 부품들이 윈도우로 착각하지 않게, 모두 불러온 뒤에 넣음
         sys.modules["msvcrt"] = msvcrt_for_mac()
+    limit_naver_request()
     web.REPO_DIR = REPO
     daily.keep_awake = lambda on: None                 # 잠들기 방지는 이 실행기가 caffeinate 로 함
     daily.replace_with_retry = replace_for_mac
