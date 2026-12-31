@@ -307,8 +307,11 @@ def setup():
         return 1
     if now["asof"] > last:
         print(f"⚠ 앱에는 {now['asof']} 결과까지 있는데 이 맥의 원드라이브에는 {last} 까지만 있습니다.")
-        print("  윈도우 PC 의 파일이 아직 원드라이브에 올라오지 않은 것입니다. 윈도우 PC 를 켜서 동기화가 끝난 뒤 다시 실행하세요.")
-        return 1
+        print(f"  윈도우 PC 파일을 가져올 수 없다면, 맥이 {last} 다음 거래일부터 새로 만들 수 있습니다.")
+        print(f"  (먼저 이 맥의 {BUY} 에 지금 보유 종목이 맞게 들어 있는지 확인하세요)")
+        if input("  맥에서 새로 만들까요? [y/N] ").strip().lower() not in ("y", "yes", "ㅛ"):
+            print("  멈췄습니다. 확인한 뒤 같은 명령을 다시 실행하세요.")
+            return 1
     state = APP / "last_run.txt"
     if not state.exists() or state.read_text(encoding="utf-8").strip() < last:
         state.write_text(last, encoding="utf-8")
